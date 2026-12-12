@@ -3,32 +3,13 @@ import { test } from 'node:test';
 import { once } from 'node:events';
 import { createApp } from '../src/app.js';
 import { createAuthRouter, createAuthLimiter } from '../src/auth.js';
-
-function memoryStore() {
-  const users = [];
-  const sessions = new Map();
-  return {
-    users, sessions,
-    async createUser(user) {
-      if (users.some((item) => item.email === user.email)) throw Object.assign(new Error('duplicate'), { code: 11000 });
-      user._id = String(users.length + 1);
-      users.push(user);
-      return user._id;
-    },
-    async findUserByEmail(email) { return users.find((user) => user.email === email); },
-    async findUserById(id) { return users.find((user) => user._id === id); },
-    async createSession(session) { sessions.set(session.tokenHash, session); },
-    async findSession(hash, now) {
-      const session = sessions.get(hash);
-      return session?.expiresAt > now ? session : null;
-    },
-    async deleteSession(hash) { sessions.delete(hash); },
-  };
-}
+import { randomBytes } from 'node:crypto';
+import { Wallet } from 'ethers';
+import { memoryStore } from './helpers/memory-store.js';
 
 async function setup(t, options = {}) {
   const store = memoryStore();
-  const authRouter = await createAuthRouter({ store, limiter: createAuthLimiter({ max: 100, ...options }) });
+  const authRouter = await createAuthRouter({ store, jwtKey: randomBytes(32), limiter: createAuthLimiter({ max: 100, ...options }) });
   const server = createApp({ pingDatabase: async () => {}, authRouter }).listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise((resolve) => server.close(resolve)));
@@ -65,7 +46,7 @@ test('registration, login, protected profile and logout', async (t) => {
   const login = await request('/login', account);
   assert.equal(login.status, 200);
   const { token } = await login.json();
-  assert.match(token, /^[a-f0-9]{64}$/);
+  assert.equal(token.split('.').length, 3);
   assert.ok(!JSON.stringify([...store.sessions.values()]).includes(token));
   const profile = await request('/me', undefined, token);
   assert.equal(profile.status, 200);
@@ -120,4 +101,58 @@ test('unexpected store failures do not expose internal details', async (t) => {
   const response = await request('/login', account);
   assert.equal(response.status, 500);
   assert.deepEqual(await response.json(), { error: 'An internal error occurred.' });
+});
+
+test('public registration cannot grant privileged roles, and permissions use the current role', async (t) => {
+  const { store, request } = await setup(t);
+  assert.equal((await request('/register', { ...account, role: 'doctor' })).status, 403);
+  assert.equal((await request('/register', { ...account, role: 'emergency_provider' })).status, 403);
+  assert.equal((await request('/register', account)).status, 201);
+  const { token } = await (await request('/login', account)).json();
+  assert.equal((await request('/access/patient', undefined, token)).status, 200);
+  assert.equal((await request('/access/doctor', undefined, token)).status, 403);
+  store.users[0].role = 'doctor';
+  assert.equal((await request('/access/doctor', undefined, token)).status, 200);
+  assert.equal((await request('/access/emergency_provider', undefined, token)).status, 403);
+  store.users[0].role = 'emergency_provider';
+  assert.equal((await request('/access/emergency_provider', undefined, token)).status, 200);
+  assert.equal((await request('/access/doctor', undefined, token)).status, 403);
+});
+
+test('wallet login creates a patient, rejects replay and supports repeat sign-in', async (t) => {
+  const { store, request } = await setup(t);
+  const wallet = Wallet.createRandom();
+  assert.equal((await request('/wallet/challenge', { address: 'invalid' })).status, 400);
+  const challenge = await (await request('/wallet/challenge', { address: wallet.address })).json();
+  const body = { nonce: challenge.nonce, signature: await wallet.signMessage(challenge.message), role: 'doctor' };
+  const response = await request('/wallet/verify', body);
+  assert.equal(response.status, 200);
+  const login = await response.json();
+  assert.equal(login.user.walletAddress, wallet.address.toLowerCase());
+  assert.equal(login.user.role, 'patient');
+  assert.equal(login.user.email, null);
+  assert.equal((await request('/me', undefined, login.token)).status, 200);
+  assert.equal((await request('/wallet/verify', body)).status, 401);
+  const next = await (await request('/wallet/challenge', { address: wallet.address })).json();
+  const repeated = await (await request('/wallet/verify', { nonce: next.nonce, signature: await wallet.signMessage(next.message) })).json();
+  assert.equal(repeated.user.id, login.user.id);
+  assert.equal(store.users.length, 1);
+});
+
+test('linking requires authentication and signature; wallet login keeps the email account identity', async (t) => {
+  const { request } = await setup(t);
+  const wallet = Wallet.createRandom();
+  assert.equal((await request('/wallet/link/challenge', { address: wallet.address })).status, 401);
+  await request('/register', account);
+  const login = await (await request('/login', account)).json();
+  const challenge = await (await request('/wallet/link/challenge', { address: wallet.address }, login.token)).json();
+  const proof = { nonce: challenge.nonce, signature: await wallet.signMessage(challenge.message) };
+  assert.equal((await request('/wallet/verify', proof)).status, 401);
+  const linked = await request('/wallet/link/verify', proof, login.token);
+  assert.equal(linked.status, 200);
+  assert.equal((await linked.json()).user.walletAddress, wallet.address.toLowerCase());
+  const next = await (await request('/wallet/challenge', { address: wallet.address })).json();
+  const walletLogin = await (await request('/wallet/verify', { nonce: next.nonce, signature: await wallet.signMessage(next.message) })).json();
+  assert.equal(walletLogin.user.id, login.user.id);
+  assert.equal(walletLogin.user.email, login.user.email);
 });

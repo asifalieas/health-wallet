@@ -10,6 +10,11 @@ services:
       NODE_ENV: production
       PORT: 3000
       MONGODB_URI: mongodb://mongodb:27017/health_wallet
+      JWT_SECRET_FILE: /run/secrets/jwt_secret
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      WALLET_CHAIN_ID: ${WALLET_CHAIN_ID:-31337}
+    secrets:
+      - jwt_secret
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
@@ -45,3 +50,7 @@ services:
 
 volumes:
   mongodb_data:
+
+secrets:
+  jwt_secret:
+    file: ./backend/.secrets/jwt-secret

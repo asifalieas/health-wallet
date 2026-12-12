@@ -2,6 +2,7 @@ import { MongoClient } from 'mongodb';
 import { createApp } from './app.js';
 import { createAuthRouter } from './auth.js';
 import { createMongoAuthStore } from './auth-store.js';
+import { loadAuthConfig } from './config.js';
 
 const port = Number(process.env.PORT ?? 3000);
 const uri = process.env.MONGODB_URI;
@@ -39,10 +40,11 @@ process.on('SIGTERM', () => void shutdown());
 process.on('SIGINT', () => void shutdown());
 
 try {
+  const authConfig = await loadAuthConfig();
   await client.connect();
   await pingDatabase();
   const store = await createMongoAuthStore(client.db());
-  const authRouter = await createAuthRouter({ store });
+  const authRouter = await createAuthRouter({ store, ...authConfig });
   if (stopping) {
     await client.close();
   } else {
@@ -57,6 +59,6 @@ try {
   }
 } catch {
   // Do not log connection strings: they may contain credentials.
-  console.error('Backend initialization failed. Check MongoDB connectivity and authentication indexes.');
+  console.error('Backend initialization failed. Check the JWT key (npm run setup), APP_ORIGIN, WALLET_CHAIN_ID, and MongoDB connectivity/indexes.');
   await shutdown(1);
 }

@@ -15,8 +15,8 @@ additional explicit project requirement from the user.
 | Foundation | Node/Express, MongoDB, Docker, health checks | User confirmed working; checkpoint 353e08d |
 | Authentication | Email or MetaMask, nonce signature verification, JWT, patient/doctor/emergency-provider roles | Automated auth tests pass; user confirmed wallet linking; real Mongo integration test still pending |
 | Frontend | React, Tailwind/Material UI, patient and doctor interfaces, MetaMask through Ethers.js | React account and record UI implemented with plain CSS; production build passes; full doctor workflows pending |
-| Medical records | PDF/JPG/PNG uploads, type/description, listing, download, metadata in MongoDB | Implemented with owner-only access, validation and pagination; service/HTTP tests pass; Docker/browser verification pending |
-| Storage | Encrypt files; store encrypted originals in IPFS, reference CIDs | Server-side AES-256-GCM and persistent local encrypted storage implemented; IPFS/CIDs pending |
+| Medical records | PDF/JPG/PNG uploads, type/description, listing, download, metadata in MongoDB | Owner-only uploads/downloads user-tested; validation, isolation and pagination tests pass |
+| Storage | Encrypt files; store encrypted originals in IPFS, reference CIDs | Offline Kubo service, pinned encrypted uploads/CIDs, backward-compatible downloads and non-destructive migration implemented; real Kubo/Docker verification pending |
 | Blockchain consent | Solidity/Hardhat/Polygon, wallet ownership, grant/revoke/expiry, access events | Pending |
 | AI | Python/FastAPI, OCR, BioBERT extraction, BART summaries, evaluated risk indication | Pending |
 | Emergency access | Signed 24-hour QR token, minimal profile, rotation invalidates old QR, access logs | Pending |
@@ -83,16 +83,27 @@ from the user's terminal.
 
 ## Record milestone verification and next work
 
-25 backend checks and 8 frontend API tests pass; one optional MongoDB integration
-test is skipped. Production UI build and Compose configuration validation pass.
+33 backend checks and 8 frontend API tests pass; optional MongoDB and Kubo live
+tests are skipped. Production UI build and Compose configuration validation pass.
 Tests cover encrypted round trips, restart persistence, owner isolation, role
 denials, pagination, file limits and signatures, download headers, and revoked
 sessions. File signature checks are not complete document validation or malware
 scanning. Use sample documents during development.
 
-Local encrypted storage is a deliberate intermediate step, not IPFS. Next add
-the IPFS storage adapter and a migration approach for existing local records.
+The user confirmed local upload/download and subsequent checks, then saved a Git
+checkpoint. New Compose uploads now use pinned IPFS ciphertext; existing local
+records stay readable and have a verified-copy migration command. The offline
+single-node setup is not public replication. Keep local recovery copies and the
+record encryption key. IPFS runtime verification must precede the next checkpoint.
 No medical records, secrets, or encrypted blobs should be committed to Git.
 After the user verifies upload/download in Docker, checkpoint with:
 
 `feat: add encrypted patient record uploads and downloads`
+
+## IPFS checkpoint and next step
+
+Follow the README IPFS smoke check, real Kubo test, and migration instructions.
+Then commit as `feat: store encrypted records in local IPFS`.
+Remaining work: blockchain consent and doctor access requests, AI processing,
+emergency QR access, and deployment hardening/replication. Do not treat IPFS CIDs
+as authorisation; owner checks remain enforced by the backend.

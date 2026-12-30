@@ -5,10 +5,11 @@
 React account interface, Express backend, email and wallet authentication, JWT
 sessions, roles, and a protected profile with MongoDB in Docker Compose.
 Patient records support uploads, listing and authorised downloads with server-side
-encrypted local storage. The production frontend build and automated tests pass;
-the new record flow still needs Docker/browser verification.
+encryption. Compose now sends new encrypted files to a local offline IPFS node;
+existing local-volume records stay readable. The production frontend build and
+automated tests pass; the new IPFS flow still needs Docker/browser verification.
 See [the project plan](docs/project-plan.md) for alignment with the final report.
-IPFS, Solidity/Polygon sharing and the Python AI service are not implemented yet.
+Solidity/Polygon sharing and the Python AI service are not implemented yet.
 
 ## React interface
 
@@ -82,8 +83,9 @@ developing. Downloads are attachments with `no-store` and `nosniff` headers.
 ### Encryption and persistence
 
 The user selected **server-side encryption**. The server sees plaintext while
-uploading/downloading, encrypts bytes with AES-256-GCM, then writes only encrypted
-blobs into the `record_data` Docker volume. It uses random 12-byte IVs and binds
+uploading/downloading, encrypts bytes with AES-256-GCM, then sends only encrypted
+blobs to IPFS (or local storage in native development without IPFS configured).
+It uses random 12-byte IVs and binds
 each blob to its account/record ID. Authenticated decryption completes before
 any plaintext is returned. Nginx request/response disk buffering is disabled for
 the API. MongoDB stores metadata, including filenames and descriptions, in
@@ -94,13 +96,15 @@ HTTPS is required outside localhost.
 `backend/.secrets/record-key`, without replacing existing keys. Compose mounts
 it at `/run/secrets/record_key`. The file is excluded from Git and Docker build
 context. **Retain a secure backup of this key, MongoDB and the record volume.**
+Back up the `ipfs_data` volume too for records stored in IPFS.
 Losing or replacing the key makes existing records unreadable; a new key does not
 recover them. Key rotation and external key management are not implemented.
 Never commit the key or records. `docker compose down` preserves data;
 `docker compose down -v` deletes the database and record volumes.
 
-IPFS is the next storage milestone; no CID or blockchain claim is made for current
-local files. Future sharing/AI must check authorisation before server decryption.
+MongoDB stores the storage type and CID for IPFS records. Existing local files
+have no CID until migrated. There is no blockchain integration yet.
+Future sharing/AI must check authorisation before server decryption.
 Uploads interrupted between blob creation and metadata acknowledgement can leave
 encrypted orphan files. They are not listed or accessible through the API. Do not
 automatically delete them after a database timeout, because the insert might have
@@ -115,6 +119,77 @@ retrying an upload to avoid duplicates.
 3. Sign out and into another patient account; the first patient's records must not appear.
 4. Restart Compose, sign back into the owner account and download the same record.
 5. Try an unsupported file and a file over 5 MiB; both should be rejected.
+
+## IPFS storage milestone
+
+Compose runs **ipfs/kubo:v0.43.1** with `--offline`, a persistent `ipfs_data`
+volume, and no published RPC/gateway/swarm ports. Backend-only calls use
+`IPFS_API_URL=http://ipfs:5001`. This is a local IPFS development node, **not
+multi-node replication or public decentralised availability**. Pinning protects
+files from local IPFS garbage collection, but is not a backup. Don't expose the
+Kubo administrative RPC endpoint to the internet.
+
+New uploads are encrypted first, added with pinning and CIDv1 enabled, then read
+back and compared before metadata is saved. Original filenames, descriptions and
+patient details are not sent to IPFS. MongoDB stores the CID and storage version;
+the public record API exposes only a storage label. The dashboard shows
+**Encrypted in IPFS** or **Encrypted in local storage**. Download still passes
+through the authenticated owner check and server decryption. Merely knowing a
+CID does not provide the decryption key.
+
+No fallback occurs if configured IPFS is down: new uploads and IPFS downloads
+return 503. Existing local downloads still work while the backend is running.
+The general `/api/health` endpoint still checks MongoDB only; IPFS has a separate
+Compose healthcheck. Restarting the stack with `--wait` requires IPFS to be healthy.
+Each IPFS RPC request has a 10-second timeout, bounded response size and no
+redirect following. Uploads allow time for both add and verification calls.
+
+### Rebuild and verify
+
+```powershell
+docker compose up -d --build --wait
+docker compose ps
+```
+
+Upload the sample PDF again. The new record should show **Encrypted in IPFS** and
+download with identical contents. Old records should still show local storage and
+download correctly. Restart using `docker compose restart ipfs`, wait for it to
+be healthy, then verify the IPFS download again. For an outage check, stop only
+IPFS, try a new upload and expect a useful storage error, then start IPFS again.
+
+Run the optional real Kubo and MongoDB integration checks inside Docker:
+
+```powershell
+docker compose run --rm --no-deps -e IPFS_TEST_URL=http://ipfs:5001 -e MONGODB_TEST_URI=mongodb://mongodb:27017 -v "${PWD}/backend/test:/app/test:ro" backend npm test
+```
+
+The Kubo test uses random synthetic data, checks a multi-block round trip and
+pin presence, then removes only its test pin. Unpinned test blocks can remain
+until normal garbage collection. It does not touch patient pins.
+
+### Migrate existing local records
+
+After the new-upload smoke check succeeds, run:
+
+```powershell
+docker compose exec backend node src/admin/migrate-records-to-ipfs.js
+```
+
+The operator command validates each original using the current key, pins the
+unchanged ciphertext, reads it back and verifies it, then conditionally updates
+that record's MongoDB storage/CID fields. It **keeps all local encrypted originals**.
+Rerunning skips completed records and resumes after a failure. No owner, filename
+or document content is printed. A failed operation may leave an extra encrypted
+pin; don't automatically unpin after an ambiguous database failure.
+
+Do not delete `record_data` or the record key after migration. Local copies are
+retained for recovery, while migrated records use IPFS for downloads. Backup and
+restore must keep the database, encryption key and required storage volumes
+together. `docker compose down -v` deletes all three data volumes.
+
+Implementation references: [Kubo RPC](https://docs.ipfs.tech/reference/kubo/rpc/),
+[Kubo Docker](https://docs.ipfs.tech/install/run-ipfs-inside-docker/) and
+[Kubo CLI](https://docs.ipfs.tech/reference/kubo/cli/).
 
 ## Start (PowerShell)
 
@@ -357,10 +432,11 @@ by Git.
 
 ## Current authoring verification
 
-25 backend checks and 8 frontend API tests pass, including the record HTTP tests.
+33 backend checks and 8 frontend API tests pass, including the record HTTP tests.
 The production frontend build and `docker compose config --quiet` pass. The user
-confirmed wallet linking in the existing running app. One optional MongoDB test
-is skipped without `MONGODB_TEST_URI`; record tests currently use an in-memory
-metadata store and real temporary encrypted files. Docker is installed but its
+confirmed wallet linking and local record upload/download in the running app.
+Two optional live tests are skipped without `MONGODB_TEST_URI` and `IPFS_TEST_URL`;
+record tests use an in-memory metadata store, fake IPFS responses and real temporary
+encrypted files. Docker is installed but its
 engine pipe returns permission denied to this session. Rebuild from the user's
 terminal and run the record smoke check above to validate the new running stack.

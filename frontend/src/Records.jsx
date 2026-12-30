@@ -56,7 +56,7 @@ export function Records({ token, onExpired }) {
     perform(async () => {
       if (!file?.size || file.size > maxBytes) throw new Error('Choose a non-empty PDF, JPG or PNG up to 5 MiB.');
       const contentBase64 = await fileContent(file);
-      await request('/records', { method: 'POST', token, body: { fileName: file.name, recordType: fields.get('recordType'), description: fields.get('description'), contentBase64 } });
+      await request('/records', { method: 'POST', token, timeoutMs: 45000, body: { fileName: file.name, recordType: fields.get('recordType'), description: fields.get('description'), contentBase64 } });
       if (!active.current) return;
       form.reset(); setNotice('Record uploaded and encrypted.');
       try { await load(); } catch (err) {
@@ -68,7 +68,7 @@ export function Records({ token, onExpired }) {
 
   function download(record) {
     perform(async () => {
-      const blob = await request(`/records/${record.id}/download`, { token, responseType: 'blob' });
+      const blob = await request(`/records/${record.id}/download`, { token, responseType: 'blob', timeoutMs: 45000 });
       if (!active.current) return;
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -96,6 +96,7 @@ export function Records({ token, onExpired }) {
         {loading ? <p className="muted">Loading your records...</p> : !loaded ? <p className="muted">Your records could not be loaded. Use Refresh records to retry.</p> : !records.length ? <div className="records-empty"><span className="small-cross">+</span><h3>Your records will appear here</h3><p className="muted">Add your first document using the upload form.</p></div> : <ul>{records.map(record => <li key={record.id}>
           <div className="card-heading"><span className="badge">{types[record.recordType] || record.recordType}</span><span className="field-help">{Math.max(1, Math.ceil(record.sizeBytes / 1024))} KiB</span></div>
           <h4>{record.fileName}</h4>{record.description && <p className="record-description">{record.description}</p>}
+          <p className="field-help">{record.storage === 'ipfs-encrypted-v1' ? 'Encrypted in IPFS' : 'Encrypted in local storage'}</p>
           <div className="record-actions"><span className="field-help">Uploaded {new Date(record.createdAt).toLocaleDateString()}</span><button className="secondary" disabled={busy || loading} onClick={() => download(record)}>Download</button></div>
         </li>)}</ul>}
         {cursor && <button className="secondary full" disabled={busy || loading} onClick={() => perform(() => load(cursor))}>Load more</button>}

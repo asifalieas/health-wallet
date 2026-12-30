@@ -1,6 +1,7 @@
 import express, { Router } from 'express';
 import { ObjectId } from 'mongodb';
 import { requireRole } from './roles.js';
+import { StorageUnavailable } from './ipfs.js';
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const recordTypes = ['lab_report', 'prescription', 'scan', 'discharge_summary', 'other'];
@@ -33,7 +34,7 @@ export function validateRecord(body) {
 function publicRecord(record) {
   return { id: String(record._id), fileName: record.fileName, recordType: record.recordType,
     description: record.description, mimeType: record.mimeType, sizeBytes: record.sizeBytes,
-    createdAt: record.createdAt, status: record.status };
+    createdAt: record.createdAt, status: record.status, storage: record.storage };
 }
 
 export async function createMongoRecordStore(db) {
@@ -54,7 +55,7 @@ export function createRecordService({ store, storage }) {
       const record = { _id: new ObjectId(), ownerId: String(user._id), ownerWalletAtUpload: user.walletAddress ?? null,
         ...metadata, createdAt: new Date(), status: 'stored', storage: 'local-encrypted-v1' };
       const id = String(record._id);
-      await storage.put(id, record.ownerId, bytes);
+      Object.assign(record, await storage.put(id, record.ownerId, bytes));
       // Never delete a blob after an ambiguous database failure: the insert may
       // have committed before a network timeout. Unreferenced blobs are encrypted.
       await store.insert(record);
@@ -69,7 +70,7 @@ export function createRecordService({ store, storage }) {
       if (!/^[a-f0-9]{24}$/.test(id)) throw new RecordError(404, 'Record not found.');
       const record = await store.findOwned(id, String(user._id));
       if (!record) throw new RecordError(404, 'Record not found.');
-      return { record: publicRecord(record), bytes: await storage.get(id, String(user._id)) };
+      return { record: publicRecord(record), bytes: await storage.get(id, String(user._id), record) };
     },
   };
 }
@@ -99,6 +100,7 @@ export function createRecordsRouter({ authenticate, service }) {
     res.send(bytes);
   });
   router.use((error, _req, res, next) => {
+    if (error instanceof StorageUnavailable) return res.status(503).json({ error: error.message });
     if (error instanceof RecordError) return res.status(error.status).json({ error: error.message });
     if (error.type === 'encoding.unsupported') return res.status(415).json({ error: 'Compressed uploads are not supported.' });
     next(error);

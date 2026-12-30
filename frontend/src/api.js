@@ -2,7 +2,7 @@ export class ApiError extends Error {
   constructor(message, status) { super(message); this.status = status; }
 }
 
-export async function request(path, { token, body, method = 'GET', fetcher = fetch, responseType = 'json' } = {}) {
+export async function request(path, { token, body, method = 'GET', fetcher = fetch, responseType = 'json', timeoutMs = 15000 } = {}) {
   let response;
   try {
     response = await fetcher(`/api${path}`, {
@@ -10,7 +10,7 @@ export async function request(path, { token, body, method = 'GET', fetcher = fet
       headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
       cache: 'no-store',
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch { throw new ApiError('Cannot reach Health Wallet. Check your connection and try again.', 0); }
   if (response.status === 204) return null;

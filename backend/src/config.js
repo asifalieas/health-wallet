@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 export async function loadRecordConfig() {
   const secret = (await readFile(process.env.RECORD_KEY_FILE ?? new URL('../.secrets/record-key', import.meta.url), 'utf8')).trim();
   if (!/^[a-f0-9]{64}$/i.test(secret)) throw new Error('Invalid record key. Run npm run setup.');
-  return { key: Buffer.from(secret, 'hex'), directory: process.env.RECORD_STORAGE_DIR ?? fileURLToPath(new URL('../data/records/', import.meta.url)) };
+  return { key: Buffer.from(secret, 'hex'), directory: process.env.RECORD_STORAGE_DIR ?? fileURLToPath(new URL('../data/records/', import.meta.url)), ipfsUrl: process.env.IPFS_API_URL || undefined };
 }
 
 export async function loadAuthConfig() {

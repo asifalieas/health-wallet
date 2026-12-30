@@ -4,7 +4,7 @@ import { createAuthRouter } from './auth.js';
 import { createMongoAuthStore } from './auth-store.js';
 import { loadAuthConfig, loadRecordConfig } from './config.js';
 import { createAuthenticate } from './authenticate.js';
-import { createEncryptedStorage } from './record-storage.js';
+import { createRecordRepository } from './record-repository.js';
 import { createMongoRecordStore, createRecordService, createRecordsRouter } from './records.js';
 
 const port = Number(process.env.PORT ?? 3000);
@@ -48,7 +48,7 @@ try {
   await pingDatabase();
   const store = await createMongoAuthStore(client.db());
   const authRouter = await createAuthRouter({ store, ...authConfig });
-  const storage = await createEncryptedStorage(await loadRecordConfig());
+  const storage = await createRecordRepository(await loadRecordConfig());
   const recordStore = await createMongoRecordStore(client.db());
   const recordsRouter = createRecordsRouter({ authenticate: createAuthenticate({ store, ...authConfig }), service: createRecordService({ store: recordStore, storage }) });
   if (stopping) {

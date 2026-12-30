@@ -14,8 +14,8 @@ export function createWalletAuth({ store, origin, chainId, now = Date.now }) {
       const issuedAt = new Date(now());
       const expiresAt = new Date(now() + 5 * 60 * 1000);
       const statement = purpose === 'link'
-        ? `Link this wallet to MedChain AI account ${String(userId)}.`
-        : 'Sign in to MedChain AI. This signature does not send a transaction.';
+        ? `Link this wallet to CareVault account ${String(userId)}.`
+        : 'Sign in to CareVault. This signature does not send a transaction.';
       const message = `${domain} wants you to sign in with your Ethereum account:\n${getAddress(address)}\n\n${statement}\n\nURI: ${origin}\nVersion: 1\nChain ID: ${chainId}\nNonce: ${nonce}\nIssued At: ${issuedAt.toISOString()}\nExpiration Time: ${expiresAt.toISOString()}`;
       await store.createChallenge({ nonce, address, purpose, userId, message, expiresAt, origin, chainId });
       return { nonce, message, expiresAt, chainId };

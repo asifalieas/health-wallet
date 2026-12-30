@@ -1,4 +1,13 @@
-# Asna - Health Wallet
+# CareVault
+
+Your Health. Your Control.
+
+CareVault is the current product name. The existing workspace path
+`D:\Asna\health-wallet`, Compose project name `health-wallet`, database
+`health_wallet`, encryption format identifier and JWT identifiers are retained
+for compatibility. This keeps existing Docker volumes, encrypted records and
+sessions usable after the rename. Historical source-document filenames are
+unchanged. No data migration is needed for this branding update.
 
 ## Current milestone
 
@@ -210,7 +219,7 @@ Expected HTTP 200 response when MongoDB is reachable:
 ```json
 {
   "status": "ok",
-  "service": "health-wallet-backend",
+  "service": "carevault-backend",
   "database": "connected"
 }
 ```

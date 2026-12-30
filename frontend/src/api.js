@@ -12,7 +12,7 @@ export async function request(path, { token, body, method = 'GET', fetcher = fet
       cache: 'no-store',
       signal: AbortSignal.timeout(timeoutMs),
     });
-  } catch { throw new ApiError('Cannot reach Health Wallet. Check your connection and try again.', 0); }
+  } catch { throw new ApiError('Cannot reach CareVault. Check your connection and try again.', 0); }
   if (response.status === 204) return null;
   if (response.ok && responseType === 'blob') return response.blob();
   const data = await response.json().catch(() => null);

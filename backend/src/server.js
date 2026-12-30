@@ -56,7 +56,7 @@ try {
   } else {
     console.log('MongoDB connected.');
     server = createApp({ pingDatabase, authRouter, recordsRouter }).listen(port, '0.0.0.0', () => {
-      console.log(`Health Wallet backend listening on port ${port}.`);
+      console.log(`CareVault backend listening on port ${port}.`);
     });
     server.on('error', () => {
       console.error('HTTP server failed to start.');

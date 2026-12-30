@@ -28,7 +28,7 @@ function recordStore() {
 }
 
 async function fixture(t) {
-  const directory = await mkdtemp(join(tmpdir(), 'health-wallet-records-'));
+  const directory = await mkdtemp(join(tmpdir(), 'carevault-records-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const key = randomBytes(32);
   const storage = await createEncryptedStorage({ directory, key });

@@ -8,9 +8,9 @@ export function createApp({ pingDatabase, authRouter, recordsRouter }) {
     res.set('Cache-Control', 'no-store');
     try {
       await pingDatabase();
-      res.status(200).json({ status: 'ok', service: 'health-wallet-backend', database: 'connected' });
+      res.status(200).json({ status: 'ok', service: 'carevault-backend', database: 'connected' });
     } catch {
-      res.status(503).json({ status: 'unhealthy', service: 'health-wallet-backend', database: 'unavailable' });
+      res.status(503).json({ status: 'unhealthy', service: 'carevault-backend', database: 'unavailable' });
     }
   });
 

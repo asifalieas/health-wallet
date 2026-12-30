@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
 
+// Stable token identifiers from the original release; preserve existing sessions
+// across the CareVault branding change.
 const issuer = 'medchain-ai';
 const audience = 'medchain-api';
 export const sessionLifetimeSeconds = 7 * 24 * 60 * 60;

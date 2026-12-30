@@ -18,7 +18,7 @@ const pdf = Buffer.from('%PDF-1.4\nFictional IPFS fixture\n%%EOF');
 const input = { fileName: 'private-name.pdf', recordType: 'lab_report', description: 'private description', contentBase64: pdf.toString('base64') };
 
 async function fixture(t) {
-  const directory = await mkdtemp(join(tmpdir(), 'health-wallet-ipfs-'));
+  const directory = await mkdtemp(join(tmpdir(), 'carevault-ipfs-'));
   t.after(async () => { for (const name of await readdir(directory)) await unlink(join(directory, name)); await rmdir(directory); });
   const key = randomBytes(32);
   const pinned = new Map();

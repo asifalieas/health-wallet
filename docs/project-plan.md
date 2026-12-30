@@ -1,4 +1,4 @@
-# MedChain AI implementation plan
+# CareVault implementation plan
 
 ## Governing sources
 

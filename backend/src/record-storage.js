@@ -27,6 +27,8 @@ export async function createEncryptedStorage({ directory, key }) {
 
 export function createRecordCipher(key) {
   if (!Buffer.isBuffer(key) || key.length !== 32) throw new Error('Invalid record encryption key.');
+  // Persisted encryption format identifier, not branding. Changing it would
+  // make existing encrypted records unreadable.
   const context = (id, ownerId) => Buffer.from(JSON.stringify(['health-wallet-record-v1', id, String(ownerId)]));
   return {
     encrypt(id, ownerId, bytes) {

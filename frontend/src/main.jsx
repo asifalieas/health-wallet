@@ -71,12 +71,12 @@ function App() {
   });
 
   return <div className="app-shell">
-    <header className="topbar"><a className="brand" href="/" aria-label="Asna Health Wallet home"><span className="brand-icon">+</span><span>asna<span className="brand-subtitle">HEALTH WALLET</span></span></a><span className="environment">Local development</span></header>
+    <header className="topbar"><a className="brand" href="/" aria-label="CareVault home"><span className="brand-icon">+</span><span>CareVault<span className="brand-subtitle">HEALTH RECORDS</span></span></a><span className="environment">Local development</span></header>
     <main>
       <div className="feedback" aria-live="polite">{error && <p role="alert" className="alert error">{error}</p>}{notice && <p className="alert success">{notice}</p>}</div>
       {!session ? <div className="welcome-grid">
-        <section className="intro"><span className="eyebrow">YOUR HEALTH. YOUR WALLET.</span><h1>A place for your<br /><em>health story.</em></h1><p>Start with your own secure account. Your Health Wallet is taking shape, one step at a time.</p><div className="intro-card"><span className="small-cross">+</span><div><h2>Built around you</h2><p>One account, with email or wallet sign-in.</p></div></div><p className="muted roadmap-note">Coming next: medical records, consent-based sharing, and AI-assisted summaries.</p></section>
-        <section className="panel auth-panel" aria-labelledby="auth-title"><span className="eyebrow">WELCOME TO ASNA</span><h2 id="auth-title">{mode === 'login' ? 'Sign in to your wallet' : 'Create your account'}</h2><p className="muted">{mode === 'login' ? 'Your account is the first step.' : 'New accounts are registered as patients.'}</p>
+        <section className="intro"><span className="eyebrow">YOUR HEALTH. YOUR CONTROL.</span><h1>A place for your<br /><em>health story.</em></h1><p>Start with your own secure account. Your CareVault is taking shape, one step at a time.</p><div className="intro-card"><span className="small-cross">+</span><div><h2>Built around you</h2><p>One account, with email or wallet sign-in.</p></div></div><p className="muted roadmap-note">Coming next: consent-based sharing and AI-assisted summaries.</p></section>
+        <section className="panel auth-panel" aria-labelledby="auth-title"><span className="eyebrow">WELCOME TO CAREVAULT</span><h2 id="auth-title">{mode === 'login' ? 'Sign in to your wallet' : 'Create your account'}</h2><p className="muted">{mode === 'login' ? 'Your account is the first step.' : 'New accounts are registered as patients.'}</p>
           <form onSubmit={submit} key={mode}><fieldset disabled={busy}>
             {mode === 'register' && <label>Full name<input name="name" autoComplete="name" required maxLength={100} /></label>}
             <label>Email address<input name="email" type="email" autoComplete="email" required maxLength={254} placeholder="you@example.com" /></label>
@@ -84,7 +84,7 @@ function App() {
             <p id="password-help" className="field-help">Use 12–128 characters.</p><button className="primary full" type="submit">{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
           </fieldset></form>
           <div className="divider"><span>or</span></div><button className="secondary full" disabled={busy} onClick={wallet}>Continue with MetaMask</button><p className="field-help centered">Sign a message to prove wallet ownership. No transaction or gas fee.</p>
-          <p className="switch-mode">{mode === 'login' ? 'New to Asna? ' : 'Already have an account? '}<button className="text-button" disabled={busy} onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); setNotice(''); }}>{mode === 'login' ? 'Create account' : 'Sign in'}</button></p>
+          <p className="switch-mode">{mode === 'login' ? 'New to CareVault? ' : 'Already have an account? '}<button className="text-button" disabled={busy} onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); setNotice(''); }}>{mode === 'login' ? 'Create account' : 'Sign in'}</button></p>
         </section>
       </div> : <section className="dashboard">
         <div className="dashboard-heading"><div><span className="eyebrow">YOUR WORKSPACE</span><h1>Hello, {session.user.name}.</h1><p className="muted">Your {roleNames[session.user.role]?.toLowerCase() || 'account'} profile is ready.</p></div><button className="secondary" disabled={busy} onClick={logout}>Sign out</button></div>
@@ -94,7 +94,7 @@ function App() {
         <p className="field-help">For this milestone, refreshing or closing the page signs you out of this browser view.</p>
       </section>}
     </main>
-    <footer><span>Asna · Health Wallet</span><span className={`service-status ${health}`}>API {health === 'checking' ? 'checking…' : health === 'connected' ? 'connected' : 'unavailable'}</span></footer>
+    <footer><span>CareVault</span><span className={`service-status ${health}`}>API {health === 'checking' ? 'checking…' : health === 'connected' ? 'connected' : 'unavailable'}</span></footer>
   </div>;
 }
 

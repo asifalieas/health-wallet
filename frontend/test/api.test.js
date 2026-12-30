@@ -52,5 +52,5 @@ test('proxy HTML and invalid success responses become useful errors', async () =
 
 test('connection failures and timeouts do not expose internal exceptions', async () => {
   await assert.rejects(request('/health', { fetcher: async () => { throw new Error('internal connection detail'); } }),
-    err => err.status === 0 && err.message.startsWith('Cannot reach Health Wallet'));
+    err => err.status === 0 && err.message.startsWith('Cannot reach CareVault'));
 });

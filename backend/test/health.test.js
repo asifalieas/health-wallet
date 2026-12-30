@@ -17,7 +17,7 @@ test('health checks MongoDB and reports success', async (t) => {
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'no-store');
   assert.deepEqual(await response.json(), {
-    status: 'ok', service: 'health-wallet-backend', database: 'connected',
+    status: 'ok', service: 'carevault-backend', database: 'connected',
   });
   assert.equal(calls, 1);
 });
@@ -30,7 +30,7 @@ test('health reports failure without leaking errors and recovers', async (t) => 
   const response = await fetch(`${url}/api/health`);
   assert.equal(response.status, 503);
   assert.deepEqual(await response.json(), {
-    status: 'unhealthy', service: 'health-wallet-backend', database: 'unavailable',
+    status: 'unhealthy', service: 'carevault-backend', database: 'unavailable',
   });
   available = true;
   assert.equal((await fetch(`${url}/api/health`)).status, 200);

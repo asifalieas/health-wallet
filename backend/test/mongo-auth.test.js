@@ -9,7 +9,7 @@ test('MongoDB migration, uniqueness, wallet links and atomic challenge consumpti
 }, async () => {
   const client = new MongoClient(process.env.MONGODB_TEST_URI, { serverSelectionTimeoutMS: 3000 });
   // Only this randomly named test database is dropped, never the application's DB.
-  const databaseName = `health_wallet_test_${randomUUID().replaceAll('-', '')}`;
+  const databaseName = `carevault_test_${randomUUID().replaceAll('-', '')}`;
   const db = client.db(databaseName);
   try {
     await client.connect();

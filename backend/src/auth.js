@@ -2,6 +2,7 @@ import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { Router } from 'express';
 import { createSessions } from './sessions.js';
+import { createAuthenticate } from './authenticate.js';
 import { createWalletAuth, normalizeAddress } from './wallet.js';
 import { roles, userRole, requireRole } from './roles.js';
 
@@ -60,6 +61,7 @@ function publicUser(user) {
 export async function createAuthRouter({ store, jwtKey, origin = 'http://localhost:3000', chainId = 31337, limiter = createAuthLimiter() }) {
   const router = Router();
   const sessions = createSessions({ store, jwtKey });
+  const authenticate = createAuthenticate({ store, jwtKey });
   const wallet = createWalletAuth({ store, origin, chainId });
   // Unknown accounts still perform a password hash check to reduce timing differences.
   const dummyHash = await hashPassword(randomBytes(32).toString('hex'));
@@ -87,15 +89,6 @@ export async function createAuthRouter({ store, jwtKey, origin = 'http://localho
     if (!user?.passwordHash || !valid) return res.status(401).json({ error: 'Invalid email or password.' });
     res.json({ ...await sessions.issue(user), user: publicUser(user) });
   });
-
-  async function authenticate(req, res, next) {
-    const match = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i.exec(req.get('Authorization') ?? '');
-    if (!match) return res.status(401).json({ error: 'Authentication required.' });
-    const auth = await sessions.authenticate(match[1]);
-    if (!auth) return res.status(401).json({ error: 'Session is invalid or expired.' });
-    req.auth = auth;
-    next();
-  }
 
   router.post('/wallet/challenge', limiter, async (req, res) => {
     const address = normalizeAddress(req.body?.address);

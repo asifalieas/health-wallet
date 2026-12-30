@@ -1,6 +1,6 @@
 import express from 'express';
 
-export function createApp({ pingDatabase, authRouter }) {
+export function createApp({ pingDatabase, authRouter, recordsRouter }) {
   const app = express();
   app.disable('x-powered-by');
 
@@ -15,6 +15,7 @@ export function createApp({ pingDatabase, authRouter }) {
   });
 
   if (authRouter) app.use('/api/auth', express.json({ limit: '16kb' }), authRouter);
+  if (recordsRouter) app.use('/api/records', recordsRouter);
   app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
   app.use((error, _req, res, _next) => {
     if (error.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON body.' });

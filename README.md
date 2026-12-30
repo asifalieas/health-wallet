@@ -2,10 +2,119 @@
 
 ## Current milestone
 
-Express backend, email and wallet authentication, JWT sessions, roles, and a
-protected profile with MongoDB in Docker Compose. See [the project plan](docs/project-plan.md)
-for alignment with the final report. React, IPFS, Solidity/Polygon,
-and the Python AI service are planned; their integration is not implemented yet.
+React account interface, Express backend, email and wallet authentication, JWT
+sessions, roles, and a protected profile with MongoDB in Docker Compose.
+Patient records support uploads, listing and authorised downloads with server-side
+encrypted local storage. The production frontend build and automated tests pass;
+the new record flow still needs Docker/browser verification.
+See [the project plan](docs/project-plan.md) for alignment with the final report.
+IPFS, Solidity/Polygon sharing and the Python AI service are not implemented yet.
+
+## React interface
+
+The interface supports registration, email login, MetaMask login, profile refresh,
+wallet linking and logout. It displays the current patient, doctor or emergency
+provider role, with clearly marked upcoming features. Patients can manage their
+own uploaded documents. Doctor/emergency-provider record access is not available.
+
+```powershell
+npm install --prefix frontend
+npm test --prefix frontend
+npm run build --prefix frontend
+npm run setup --prefix backend
+docker compose up -d --build --wait
+```
+
+Open **http://localhost:8080**. Nginx serves the frontend and proxies `/api` to the
+backend on the same origin. The existing direct API remains at port 3000.
+Compose defaults `APP_ORIGIN` to `http://localhost:8080` for wallet messages.
+If you already override this in a root `.env` or shell variable, update that override.
+Commit the generated frontend lockfile after installation; Docker uses `npm ci`
+when it exists and `npm install` for the first bootstrap build.
+
+For UI development with the Compose backend running, use
+`npm run dev --prefix frontend` and open **http://localhost:5173**. The Vite proxy
+forwards API calls to port 3000. Set `APP_ORIGIN=http://localhost:5173` in the root
+`.env` and recreate the backend when testing wallet login on that development URL.
+
+Tokens are kept only in React memory, not browser storage. Reloading or closing
+the tab clears the local login; explicit Sign out also revokes the server session.
+If logout cannot reach the server, the UI retains the session so you can retry.
+Expired/revoked sessions are cleared when an authenticated request returns 401.
+Wallet login creates a separate account if that wallet is not already linked:
+sign in with email first and use **Link MetaMask wallet** to retain your email account.
+
+Manual verification after startup:
+
+1. Register a test account, sign in, and confirm its name, email and patient role.
+2. Refresh the profile; reload the page and confirm that login is required again.
+3. Sign in, link a test wallet, sign out, then use wallet login. The account ID should match.
+4. Cancel a wallet prompt and confirm a useful error appears and buttons become available again.
+5. Sign out and confirm the dashboard closes. Check the layout on a narrow/mobile viewport.
+6. Assign a doctor role using the operator command below, refresh the profile, and confirm the role changes.
+
+## Medical records
+
+After rebuilding, sign in as a patient and use **My medical records**. Choose a
+PDF, JPG/JPEG or PNG up to **5 MiB**, select a record type, optionally add a
+description, then upload. Download retrieves the original bytes. There is no
+inline preview, sharing, deletion or AI processing in this milestone.
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| POST | `/api/records` | Upload `{fileName, recordType, description, contentBase64}` |
+| GET | `/api/records?before=<cursor>` | List the current patient's records, 20 per page |
+| GET | `/api/records/:id/download` | Download an owned record as an attachment |
+
+All three routes require a live bearer session and the patient role. Ownership
+comes from the authenticated account ID, never a request field or wallet supplied
+by the client. A different patient's record returns 404. Doctor and emergency
+roles return 403 until consent workflows are implemented. Email-only patients
+can upload records; linking a wallet later keeps the same ownership.
+
+The API uses bounded JSON/base64 uploads (7 MiB request limit, 5 MiB decoded file
+limit); base64 adds about one-third to transfer size. Two concurrent uploads per
+backend process are allowed. The backend checks filename, category, description,
+file size, base64 encoding, file signature and matching extension. Signature checks
+are not a complete file parser or malware scanner. Use sample documents while
+developing. Downloads are attachments with `no-store` and `nosniff` headers.
+
+### Encryption and persistence
+
+The user selected **server-side encryption**. The server sees plaintext while
+uploading/downloading, encrypts bytes with AES-256-GCM, then writes only encrypted
+blobs into the `record_data` Docker volume. It uses random 12-byte IVs and binds
+each blob to its account/record ID. Authenticated decryption completes before
+any plaintext is returned. Nginx request/response disk buffering is disabled for
+the API. MongoDB stores metadata, including filenames and descriptions, in
+plaintext; file bytes are not stored in MongoDB. This is not end-to-end encryption.
+HTTPS is required outside localhost.
+
+`npm run setup --prefix backend` now also creates the independent
+`backend/.secrets/record-key`, without replacing existing keys. Compose mounts
+it at `/run/secrets/record_key`. The file is excluded from Git and Docker build
+context. **Retain a secure backup of this key, MongoDB and the record volume.**
+Losing or replacing the key makes existing records unreadable; a new key does not
+recover them. Key rotation and external key management are not implemented.
+Never commit the key or records. `docker compose down` preserves data;
+`docker compose down -v` deletes the database and record volumes.
+
+IPFS is the next storage milestone; no CID or blockchain claim is made for current
+local files. Future sharing/AI must check authorisation before server decryption.
+Uploads interrupted between blob creation and metadata acknowledgement can leave
+encrypted orphan files. They are not listed or accessible through the API. Do not
+automatically delete them after a database timeout, because the insert might have
+committed. Reconciliation, storage quotas, malware scanning and automatic upload
+deduplication remain future work. After a network error, refresh the list before
+retrying an upload to avoid duplicates.
+
+### Record smoke check
+
+1. Upload a small sample document; confirm its category, description and size.
+2. Download it and confirm the content matches the original.
+3. Sign out and into another patient account; the first patient's records must not appear.
+4. Restart Compose, sign back into the owner account and download the same record.
+5. Try an unsupported file and a file over 5 MiB; both should be rejected.
 
 ## Start (PowerShell)
 
@@ -72,7 +181,7 @@ current session; other devices remain logged in.
 The single backend process allows 10 registration/login/wallet requests combined per
 IP per 15 minutes, including successful attempts. Restarting resets this local
 limiter; shared rate limiting is needed before running multiple backend instances.
-There is no email verification, password reset, or frontend login screen yet.
+There is no email verification or password reset yet.
 Registration returns 409 for a duplicate email, which reveals that the address
 is registered. Revisit this behavior before a public health-data deployment.
 
@@ -95,7 +204,7 @@ Invoke-RestMethod -Uri http://localhost:3000/api/auth/me -Headers $headers
 ```
 
 Use the sample credentials only for local testing. Treat tokens as passwords;
-the future browser client should keep them in memory. HTTPS is required for
+the browser client keeps them in memory. HTTPS is required for
 deployment beyond localhost. The example creates an account that remains in
 your local database; on subsequent runs skip registration or use another email.
 
@@ -142,7 +251,7 @@ to `31337` for local Hardhat development. Set these to the frontend origin and
 chosen chain when integrating the frontend/blockchain. They are configured by
 Compose environment interpolation (root `.env` or shell variables); the native
 backend reads `backend/.env`. No chain connection or smart contract is deployed
-by the authentication milestone. The MetaMask connect button comes with the UI.
+by the authentication milestone. The React UI includes MetaMask login and linking.
 
 ## Roles
 
@@ -233,7 +342,7 @@ to `backend/.env`, set `MONGODB_URI` to that instance, then run `npm run dev`
 inside `backend`. The default Compose database cannot be reached from a native
 Node process because its port is not published. Prefer Compose for this milestone.
 
-## Verification in the authoring session
+## Earlier authentication verification
 
 The earlier email authentication checkpoint was confirmed working by the user
 and committed as `353e08d`. For this JWT/wallet/roles milestone, dependency
@@ -245,3 +354,13 @@ the MongoDB migration, and Docker runtime verification remain pending in the
 working user terminal. This session previously denied localhost connections and
 access to Docker's engine. The signing key was generated and confirmed ignored
 by Git.
+
+## Current authoring verification
+
+25 backend checks and 8 frontend API tests pass, including the record HTTP tests.
+The production frontend build and `docker compose config --quiet` pass. The user
+confirmed wallet linking in the existing running app. One optional MongoDB test
+is skipped without `MONGODB_TEST_URI`; record tests currently use an in-memory
+metadata store and real temporary encrypted files. Docker is installed but its
+engine pipe returns permission denied to this session. Rebuild from the user's
+terminal and run the record smoke check above to validate the new running stack.

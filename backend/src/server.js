@@ -2,7 +2,10 @@ import { MongoClient } from 'mongodb';
 import { createApp } from './app.js';
 import { createAuthRouter } from './auth.js';
 import { createMongoAuthStore } from './auth-store.js';
-import { loadAuthConfig } from './config.js';
+import { loadAuthConfig, loadRecordConfig } from './config.js';
+import { createAuthenticate } from './authenticate.js';
+import { createEncryptedStorage } from './record-storage.js';
+import { createMongoRecordStore, createRecordService, createRecordsRouter } from './records.js';
 
 const port = Number(process.env.PORT ?? 3000);
 const uri = process.env.MONGODB_URI;
@@ -45,11 +48,14 @@ try {
   await pingDatabase();
   const store = await createMongoAuthStore(client.db());
   const authRouter = await createAuthRouter({ store, ...authConfig });
+  const storage = await createEncryptedStorage(await loadRecordConfig());
+  const recordStore = await createMongoRecordStore(client.db());
+  const recordsRouter = createRecordsRouter({ authenticate: createAuthenticate({ store, ...authConfig }), service: createRecordService({ store: recordStore, storage }) });
   if (stopping) {
     await client.close();
   } else {
     console.log('MongoDB connected.');
-    server = createApp({ pingDatabase, authRouter }).listen(port, '0.0.0.0', () => {
+    server = createApp({ pingDatabase, authRouter, recordsRouter }).listen(port, '0.0.0.0', () => {
       console.log(`Health Wallet backend listening on port ${port}.`);
     });
     server.on('error', () => {
@@ -59,6 +65,6 @@ try {
   }
 } catch {
   // Do not log connection strings: they may contain credentials.
-  console.error('Backend initialization failed. Check the JWT key (npm run setup), APP_ORIGIN, WALLET_CHAIN_ID, and MongoDB connectivity/indexes.');
+  console.error('Backend initialization failed. Check signing/record keys (npm run setup), record storage permissions, APP_ORIGIN, WALLET_CHAIN_ID, and MongoDB connectivity/indexes.');
   await shutdown(1);
 }

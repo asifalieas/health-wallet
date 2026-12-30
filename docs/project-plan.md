@@ -13,10 +13,10 @@ additional explicit project requirement from the user.
 | Module | Required behavior | Status |
 | --- | --- | --- |
 | Foundation | Node/Express, MongoDB, Docker, health checks | User confirmed working; checkpoint 353e08d |
-| Authentication | Email or MetaMask, nonce signature verification, JWT, patient/doctor/emergency-provider roles | Code added; dependency install and full runtime validation pending |
-| Frontend | React, Tailwind/Material UI, patient and doctor interfaces, MetaMask through Ethers.js | Pending |
-| Medical records | PDF/JPG/PNG uploads, type/description, listing, download, metadata in MongoDB | Pending |
-| Storage | Encrypt files; store encrypted originals in IPFS, reference CIDs | Pending |
+| Authentication | Email or MetaMask, nonce signature verification, JWT, patient/doctor/emergency-provider roles | Automated auth tests pass; user confirmed wallet linking; real Mongo integration test still pending |
+| Frontend | React, Tailwind/Material UI, patient and doctor interfaces, MetaMask through Ethers.js | React account and record UI implemented with plain CSS; production build passes; full doctor workflows pending |
+| Medical records | PDF/JPG/PNG uploads, type/description, listing, download, metadata in MongoDB | Implemented with owner-only access, validation and pagination; service/HTTP tests pass; Docker/browser verification pending |
+| Storage | Encrypt files; store encrypted originals in IPFS, reference CIDs | Server-side AES-256-GCM and persistent local encrypted storage implemented; IPFS/CIDs pending |
 | Blockchain consent | Solidity/Hardhat/Polygon, wallet ownership, grant/revoke/expiry, access events | Pending |
 | AI | Python/FastAPI, OCR, BioBERT extraction, BART summaries, evaluated risk indication | Pending |
 | Emergency access | Signed 24-hour QR token, minimal profile, rotation invalidates old QR, access logs | Pending |
@@ -38,10 +38,14 @@ additional explicit project requirement from the user.
 
 ## Decisions required before later milestones
 
-1. **Encryption boundary:** the report's introduction describes encryption in the
-   browser, whereas section 3.2 describes encryption on the application server.
-   Choose one explicitly before building uploads, including key recovery,
-   authorized sharing, and how the AI service receives readable content.
+1. **Encryption boundary decided:** user chose server-side encryption, consistent
+   with report section 3.2. The backend receives plaintext and encrypts file bytes
+   using Node AES-256-GCM with random IVs and owner/record binding. The dedicated
+   record key is stored outside Git and MongoDB. Recovery requires that key,
+   encrypted blobs and MongoDB metadata. Metadata remains readable by the server.
+   Future sharing/AI must authorise access before server decryption; neither is
+   implemented yet. This is not end-to-end encryption. Key rotation and managed
+   key storage remain deployment work.
 2. **Emergency consent:** define which minimal fields the patient opts into sharing
    and how emergency-provider identity is verified/logged. Role checks alone do
    not implement emergency access or patient consent.
@@ -60,3 +64,35 @@ smoke checks pass, suggest:
 
 Include the updated package-lock.json. Exclude `.env`, `.secrets`, installed
 dependencies, caches, private wallet material and patient records.
+
+## Frontend checkpoint
+
+Account screens use responsive plain CSS for this initial slice; the planned UI
+framework and full clinical workflows are still pending. No record/encryption
+boundary decision was made by the frontend implementation.
+
+After installing frontend dependencies, building, and completing the README's
+manual checks, commit the frontend lockfile and changes as:
+
+`feat: add React account dashboard and wallet sign-in`
+
+The frontend now builds and the user confirmed wallet linking. Earlier environment
+restrictions on local HTTP tests are resolved. Docker CLI is present, but this
+session cannot access the engine pipe, so new container changes require a rebuild
+from the user's terminal.
+
+## Record milestone verification and next work
+
+25 backend checks and 8 frontend API tests pass; one optional MongoDB integration
+test is skipped. Production UI build and Compose configuration validation pass.
+Tests cover encrypted round trips, restart persistence, owner isolation, role
+denials, pagination, file limits and signatures, download headers, and revoked
+sessions. File signature checks are not complete document validation or malware
+scanning. Use sample documents during development.
+
+Local encrypted storage is a deliberate intermediate step, not IPFS. Next add
+the IPFS storage adapter and a migration approach for existing local records.
+No medical records, secrets, or encrypted blobs should be committed to Git.
+After the user verifies upload/download in Docker, checkpoint with:
+
+`feat: add encrypted patient record uploads and downloads`
